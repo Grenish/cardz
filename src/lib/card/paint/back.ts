@@ -187,7 +187,7 @@ export function drawPlaced(p: Press, it: Placed) {
 /** The thin line of shade where vinyl meets card. */
 const softEdge = (p: Press, draw: (c: Ctx) => void, size: number) => p.cast(draw, "rgba(0,0,0,.42)", Math.min(12, size * 0.04), 1.5, 3);
 
-function paper(p: Press, d: CardDesign) {
+export function paper(p: Press, d: CardDesign) {
   const kind = d.back.paper;
   if (kind === "blank") return;
   const line = mix(d.back.color, readableOn(d.back.color), 0.3);

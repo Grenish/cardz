@@ -1,4 +1,4 @@
-import { Color, CustomBlending, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
+import { Color, CustomBlending, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector2, Vector3, Vector4, type Texture } from "three";
 
 /**
  * Soft shadows worked out in closed form. Each flat thing in front of the wall
@@ -75,11 +75,15 @@ export function backdropMesh(shadow: ShadowUniforms) {
   const uColor = { value: new Color("#b9c8d6") };
   // Which of SCENES to draw. All one program, so switching never compiles anything.
   const uScene = { value: 0 };
+  // Something painted on the wall, and where: centre, then half its width and height.
+  const uArt = { value: null as Texture | null }, uArtBox = { value: new Vector4() };
+  // For pictures developed later: no grain yet, and a little brighter, to survive being toned with the card.
+  const uRaw = { value: 0 };
   const mat = new ShaderMaterial({
     depthWrite: false, toneMapped: false, defines: { BENT: "" },
-    uniforms: { uColor, uScene, uQuad: shadow.uQuad, uQuadV: shadow.uQuadV },
+    uniforms: { uColor, uScene, uArt, uArtBox, uRaw, uQuad: shadow.uQuad, uQuadV: shadow.uQuadV },
     vertexShader: "varying vec2 p; void main(){ p = (modelMatrix * vec4(position,1.)).xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-    fragmentShader: `varying vec2 p; uniform vec3 uColor; uniform int uScene; ${SHADOW_GLSL}
+    fragmentShader: `varying vec2 p; uniform vec3 uColor; uniform int uScene; uniform sampler2D uArt; uniform vec4 uArtBox; uniform float uRaw; ${SHADOW_GLSL}
       float grain(vec2 q){ return fract(52.9829189 * fract(dot(q, vec2(.06711056, .00583715)))); }
       // Coverage of a line \`w\` wide every \`every\` centimetres, softened to a pixel.
       float rule(float x, float every, float w){
@@ -87,35 +91,39 @@ export function backdropMesh(shadow: ShadowUniforms) {
         return 1. - smoothstep(w * .5 - px * .5, w * .5 + px * .5 + 1e-5, d);
       }
       void main(){
-        float pool = exp(-dot(p - vec2(-3., 4.), p - vec2(-3., 4.)) / 260.);
-        vec3 paper = uColor, dark = uColor * .34;
+        vec2 s = p;
+        // Past its edges the painting carries on as it left off.
+        vec3 base = uArtBox.z > 0. ? texture2D(uArt, (p - uArtBox.xy) / uArtBox.zw * .5 + .5).rgb : uColor;
+        float pool = exp(-dot(s - vec2(-3., 4.), s - vec2(-3., 4.)) / 260.);
+        vec3 paper = base, dark = base * .34;
+        float lamp = 1.;
         if (uScene == 1) {
           // One lamp in a dim room.
-          float d = length((p - vec2(-1., 1.6)) * vec2(1., .86));
-          paper *= mix(.24, 1.16, smoothstep(17., 2., d));
-        } else if (uScene == 2) paper = mix(uColor * .36, uColor * 1.05 + .07, smoothstep(-11., 11., p.y + p.x * .12));
+          float d = length((s - vec2(-1., 1.6)) * vec2(1., .86));
+          lamp = mix(.24, 1.16, smoothstep(17., 2., d));
+        } else if (uScene == 2) paper = mix(base * .36, base * 1.05 + .07, smoothstep(-11., 11., s.y + s.x * .12));
         else if (uScene == 3) {
-          float fine = max(rule(p.x, 1., .035), rule(p.y, 1., .035)), bold = max(rule(p.x, 5., .075), rule(p.y, 5., .075));
+          float fine = max(rule(s.x, 1., .035), rule(s.y, 1., .035)), bold = max(rule(s.x, 5., .075), rule(s.y, 5., .075));
           paper = mix(paper, paper * .5 + vec3(.5), fine * .3 + bold * .34);
         } else if (uScene == 4) {
-          vec2 q = (fract(p / 2.2) - .5) * 2.2;
-          float px = fwidth(p.x), hole = 1. - smoothstep(.3 - px, .3 + px, length(q));
+          vec2 q = (fract(s / 2.2) - .5) * 2.2;
+          float px = fwidth(s.x), hole = 1. - smoothstep(.3 - px, .3 + px, length(q));
           // The lower lip of each hole catches the light.
           float lip = 1. - smoothstep(.3 - px, .34 + px, length(q + vec2(-.03, .045)));
           paper = mix(paper, paper * .55 + vec3(.45), (lip - hole * lip) * .8);
           paper = mix(paper, dark * .55, hole * .92);
-        } else if (uScene == 5) paper = mix(paper, paper * .8, rule((p.x + p.y) * .7071, 3.2, 1.6));
-        vec3 col = paper * mix(.7, 1.1, uScene == 1 ? 1. : pool);
+        } else if (uScene == 5) paper = mix(paper, paper * .8, rule((s.x + s.y) * .7071, 3.2, 1.6));
+        vec3 col = paper * lamp * mix(.7, 1.1, uScene == 1 ? 1. : pool);
         // Shadows on coloured paper keep the paper's hue: light bounces around under the card.
         col *= mix(vec3(1.), uColor * .42 + .2, shade(p) * .82);
-        gl_FragColor = vec4(col, 1.);
+        gl_FragColor = vec4(col + uRaw * .04, 1.);
         #include <colorspace_fragment>
-        gl_FragColor.rgb += (grain(gl_FragCoord.xy) - .5) / 160.;
+        gl_FragColor.rgb += (grain(gl_FragCoord.xy) - .5) / 160. * (1. - uRaw);
       }`,
   });
   const mesh = new Mesh(new PlaneGeometry(400, 400), mat);
   mesh.renderOrder = -10;
-  return { mesh, color: uColor.value, scene: uScene };
+  return { mesh, color: uColor.value, scene: uScene, art: uArt, artBox: uArtBox.value, raw: uRaw };
 }
 
 /** Shadow alone, for the gallery, where the paper is the page's own background. */

@@ -29,6 +29,7 @@ const SCHEMA = [
     updated_at  timestamptz(3) not null default now()
   )`,
   `create index if not exists cards_wall on cards (created_at desc, id desc) where listed`,
+  `create index if not exists cards_public_poster on cards (poster) where listed and not sample and poster is not null`,
   `create index if not exists cards_owner on cards (owner_hash, created_at desc)`,
   `create index if not exists cards_ip on cards (ip_hash, created_at desc)`,
   `create index if not exists cards_assets on cards using gin (assets)`,

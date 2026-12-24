@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { fontVariables } from "@/lib/card/fonts";
+import { SITE_ABOUT, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-const base = process.env.NEXT_PUBLIC_SITE_URL
-  ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
-
 export const metadata: Metadata = {
-  metadataBase: new URL(base),
-  title: { default: "Cardz", template: "%s · Cardz" },
-  description: "Make a card you can almost hold. Foil it, letterpress it, hang it on a lanyard, draw on the back, and put it on the wall.",
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
+  title: { default: SITE_TITLE, template: `%s · ${SITE_NAME}` },
+  description: SITE_ABOUT,
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { themeColor: "#f6f7f8", viewportFit: "cover" };

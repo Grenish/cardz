@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Header } from "@/components/header";
 import s from "@/components/gallery.module.css";
+
+export const metadata: Metadata = { title: "No card here" };
 
 export default function NotFound() {
   return (

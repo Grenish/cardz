@@ -1,10 +1,13 @@
 import {
   CanvasTexture, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Vector2, Vector3,
-  type BufferGeometry, type Texture,
+  type BufferGeometry, type Object3D, type Texture,
 } from "three";
-import { mix, STRAP_CM, type CardDesign, type Metal } from "@/lib/card/design";
+import { mix, STRAP_CM, type CardDesign, type Finish, type Metal } from "@/lib/card/design";
 import { paintStrap, paintTab } from "@/lib/card/paint/strap";
-import { crimpGeometry, hookGeometry, ringGeometry, TAB_H, tabGeometry, tabLength, type Frame } from "./lanyard-geometry";
+import { crimpGeometry, hookGeometry, ringGeometry, TAB_H, tabGeometry, tabLength, type Frame, type Sheet, type StrapGeometry } from "./lanyard-geometry";
+import { THICKNESS } from "./material";
+import { WALL } from "./physics";
+import type { CardSim } from "./sim";
 import { grainAt } from "./textures";
 
 const METALS: Record<Metal, () => MeshStandardMaterial> = {
@@ -146,6 +149,23 @@ export class Lanyard {
     this.tab.dispose();
     this.root.removeFromParent();
   }
+}
+
+const sheet: Sheet = { at: new Vector3(), right: new Vector3(), up: new Vector3(), normal: new Vector3(), depth: 0, wall: WALL, w: 0, h: 0 };
+/** Put a card and its lanyard where the simulation has them. */
+export function hang(sim: CardSim, card: Object3D, finish: Finish, strap: StrapGeometry | null, lanyard: Lanyard) {
+  const now = sim.shown;
+  card.position.copy(now.pos);
+  card.quaternion.copy(now.quat);
+  card.updateMatrixWorld();
+  if (sim.mode !== "hang") return;
+  sheet.at.copy(now.pos);
+  sheet.w = sim.w;
+  sheet.h = sim.h;
+  card.matrixWorld.extractBasis(sheet.right, sheet.up, sheet.normal);
+  sheet.depth = THICKNESS[finish] / 2;
+  strap!.update(now.strands, now.frame, now.sides, sheet);
+  lanyard.place(now.frame, now.ball, now.slot, sheet.right);
 }
 
 /** Turn local Y to `up`, and local X as near `side` as that allows. */

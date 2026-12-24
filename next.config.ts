@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Render the wall and cards before sending headers. A partial shell hides the
+  // links without JS and commits a 200 even if the card no longer exists.
+  cacheComponents: false,
   // PGlite loads its WASM from disk; keep it out of the server bundle.
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   headers: async () => [

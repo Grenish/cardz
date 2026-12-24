@@ -5,13 +5,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { readableOnScene, type CardDesign, type CardRecord } from "@/lib/card/design";
 import type { WallStage } from "@/lib/gl/wall-stage";
 import { FlatCard } from "./flat-card";
+import { keep, recall } from "./wall-memory";
 import s from "./wall.module.css";
 
 type Props = { cards: CardRecord[]; next: string | null; backs: boolean; lead?: React.ReactNode };
 
 export function Wall({ cards: first, next: firstNext, backs, lead }: Props) {
-  const [cards, setCards] = useState(first);
-  const [next, setNext] = useState(firstNext);
+  const [before] = useState(() => recall(first));
+  const [cards, setCards] = useState(() => (before ? [...first, ...before.more] : first));
+  const [next, setNext] = useState(before ? before.next : firstNext);
   const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
   const [flat, setFlat] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -45,6 +47,7 @@ export function Wall({ cards: first, next: firstNext, backs, lead }: Props) {
   }, [sync]);
 
   useEffect(() => { latest.current.cards = cards; sync(); }, [cards, sync]);
+  useEffect(() => { if (cards.length > first.length) keep(first, cards.slice(first.length), next); }, [cards, first, next]);
   useEffect(() => { latest.current.backs = backs; stage.current?.showBacks(backs); }, [backs]);
 
   const more = useCallback(async () => {

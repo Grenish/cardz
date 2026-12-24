@@ -9,6 +9,10 @@
 .text { max-width: 40ch; font-size: 16px; color: var(--ink-2); text-wrap: pretty; }
 .empty { min-height: calc(100svh - var(--bar)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
 .emptyTitle { font-size: 26px; font-weight: 750; font-stretch: 112%; letter-spacing: -0.02em; }
-.shell { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.shellLead { grid-column: span 2; container-type: inline-size; min-height: 420px; }
-@media (max-width: 720px) { .side span { padding: 5px 12px; } .shell { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { .side span { padding: 5px 12px; } }
+@media (scripting: none) { .sides { display: none; } }
+.pages { display: flex; justify-content: center; align-items: center; gap: 22px; padding: 0 12px 24px; }
+.pages a { padding: 12px 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* Infinite scroll already appended the next page. */
+.gallery:has(li:nth-child(17)) .pages { display: none; }
+.gallery li { overflow-wrap: anywhere; }

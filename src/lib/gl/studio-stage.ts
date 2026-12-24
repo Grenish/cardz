@@ -5,12 +5,13 @@ import { DEFAULT_DESIGN, mix, SCENES, STRAP_CM, type CardDesign } from "@/lib/ca
 import { isPrepared, prepare } from "@/lib/card/paint";
 import { imageFor } from "@/lib/card/paint/images";
 import { cardCm } from "./geometry";
-import { Lanyard } from "./lanyard";
-import { StrapGeometry, type Sheet } from "./lanyard-geometry";
+import { hang, Lanyard } from "./lanyard";
+import { StrapGeometry } from "./lanyard-geometry";
 import { faceMaterial, lightUniform, THICKNESS } from "./material";
 import { CardModel } from "./model";
 import { getRenderer, LIGHT_DIRS, Loop, onContextRestored, reducedMotion, studioEnvironment } from "./renderer";
 import { backdropMesh, ShadowUniforms } from "./shadow";
+import { WALL } from "./physics";
 import { CardSim } from "./sim";
 
 export type View = "hang" | "close" | "draw" | "strap";
@@ -18,7 +19,6 @@ export type Insets = { top: number; right: number; bottom: number; left: number 
 export type Rect = { x: number; y: number; w: number; h: number };
 
 const FOV = 24;
-const WALL = -2;
 /** Resting angle in the display views: enough to show an edge and catch the window light. */
 const REST = -0.2;
 const TEX = 1024;
@@ -280,21 +280,10 @@ export class StudioStage {
   }
 
   private pose() {
-    const { sim, model } = this;
-    const now = sim.shown;
-    model.root.position.copy(now.pos);
-    model.root.quaternion.copy(now.quat);
-    model.root.updateMatrixWorld();
+    const { sim, model } = this, now = sim.shown;
+    hang(sim, model.root, this.design.finish, this.strap, this.lanyard);
     this.shadow.card(model.root.matrixWorld, sim.w, sim.h, WALL, 0.4, this.design.finish === "acrylic" ? 0.5 : 1);
     if (sim.mode !== "hang") return this.shadow.clearLanyard();
-
-    sheet.at.copy(now.pos);
-    sheet.w = sim.w;
-    sheet.h = sim.h;
-    model.root.matrixWorld.extractBasis(sheet.right, sheet.up, sheet.normal);
-    sheet.depth = THICKNESS[this.design.finish] / 2;
-    this.strap!.update(now.strands, now.frame, now.sides, sheet);
-    this.lanyard.place(now.frame, now.ball, now.slot, sheet.right);
     this.shadow.strip(1, now.frame.joint, now.slot, 0.8, WALL, 0.3, 0.85);
     const mid = (sim.rows >> 1) * 3, end = (sim.rows - 1) * 3, wide = STRAP_CM[this.design.lanyard.width];
     now.strands.forEach((p, i) => {
@@ -380,7 +369,7 @@ export class StudioStage {
     on("pointerdown", down); on("pointermove", move); on("pointerup", up); on("pointercancel", up); on("pointerleave", leave);
   }
 
-  /** A clean studio shot at a fixed size, e.g. for link previews and downloads. */
+  /** A clean studio shot of one side at a fixed size, to download. */
   capture(w: number, h: number, back: boolean, type: "image/jpeg" | "image/png" = "image/jpeg"): string {
     const { sim } = this;
     const keep = { size: this.size, insets: this.insets, now: { ...this.now }, view: this.view, light: this.light.clone(), putBack: sim.save() };
@@ -431,6 +420,5 @@ export class StudioStage {
     this.gl.domElement.style.cursor = "";
   }
 }
-const sheet: Sheet = { at: new Vector3(), right: new Vector3(), up: new Vector3(), normal: new Vector3(), depth: 0, wall: WALL, w: 0, h: 0 };
 const a = new Vector3(), b = new Vector3();
 const euler = new Euler(), turn = new Quaternion();

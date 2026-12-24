@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import {
-  BLENDS, BORDERS, CROPS, DEFAULT_DESIGN, FACES, FINISHES, HANDS, HOOKS, JOINS, LAYOUTS, LONG, METALS, PAPERS, PATTERNS, PENS, PRINTS, SCENES,
+  BLENDS, BORDERS, CROPS, DEFAULT_DESIGN, FACES, FINISHES, HANDS, HOOKS, JOINS, LAYOUTS, LONG, METALS, PAPERS, PATTERNS, PENS, PRINTS, SCENES, SHOTS,
   SHAPES, SLIPS, STICKERS, STRAPS, TONES, VINYLS, WIDTHS,
   type CardDesign,
 } from "@/lib/card/design";
@@ -68,7 +68,7 @@ export const designSchema = z.object({
     on: z.boolean(), color: hex, color2: hex, pattern: z.enum(STRAPS), text: line(32), metal: z.enum(METALS),
     width: z.enum(WIDTHS).default("regular"), join: z.enum(JOINS).default("stitched"), hook: z.enum(HOOKS).default("claw"),
   }),
-  backdrop: hex, scene: z.enum(SCENES).default("plain"),
+  backdrop: hex, scene: z.enum(SCENES).default("plain"), shot: z.enum(SHOTS).optional(),
 }) satisfies z.ZodType<CardDesign, unknown>;
 
 export const publishSchema = z.object({

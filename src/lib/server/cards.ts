@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { customAlphabet } from "nanoid";
 import { complete, type CardDesign, type CardRecord } from "@/lib/card/design";
+import { notifyPublicCard } from "./indexnow";
 import { db } from "./db";
 
 const newId = customAlphabet("23456789abcdefghjkmnpqrstuvwxyz", 10);
@@ -39,15 +40,15 @@ async function ensureOwner(): Promise<string> {
   return sha(token);
 }
 
-export async function listWall(cursor?: string | null) {
+export async function listWall(cursor?: string | null, page = 1) {
   const sql = await db();
   const [at, id] = cursor?.split("_") ?? [];
   const valid = at && id && !Number.isNaN(Date.parse(at));
   const rows = await sql.query<Row>(
     `select ${COLS} from cards
      where listed ${valid ? "and (created_at, id) < ($2::timestamptz, $3)" : ""}
-     order by created_at desc, id desc limit $1`,
-    valid ? [PAGE_SIZE + 1, at, id] : [PAGE_SIZE + 1],
+     order by created_at desc, id desc limit $1 ${valid ? "" : "offset $2"}`,
+    valid ? [PAGE_SIZE + 1, at, id] : [PAGE_SIZE + 1, (page - 1) * PAGE_SIZE],
   );
   const cards = rows.slice(0, PAGE_SIZE).map(toRecord);
   const last = cards.at(-1);
@@ -67,10 +68,38 @@ export async function listMine() {
 export async function getCard(id: string) {
   if (!/^[a-z0-9]{4,16}$/.test(id)) return null;
   const sql = await db();
-  const [row] = await sql.query<Row & { owner_hash: string; poster: string | null }>(
-    `select ${COLS}, owner_hash, poster from cards where id = $1`, [id],
+  const [row] = await sql.query<Row & { owner_hash: string; poster: string | null; updated_at: Date | string }>(
+    `select ${COLS}, owner_hash, poster, updated_at from cards where id = $1`, [id],
   );
-  return row ? { card: toRecord(row), owner: row.owner_hash, poster: row.poster } : null;
+  return row ? { card: toRecord(row), owner: row.owner_hash, poster: row.poster, updated: new Date(row.updated_at).toISOString() } : null;
+}
+
+export async function olderCard(card: CardRecord) {
+  const [row] = await (await db()).query<{ id: string }>(
+    `select id from cards where listed and not sample and (created_at, id) < ($1::timestamptz, $2)
+     order by created_at desc, id desc limit 1`, [card.createdAt, card.id],
+  );
+  return row?.id;
+}
+
+export async function latestCards() {
+  return (await db()).query<Pick<CardDesign, "fields"> & { id: string; created_at: Date | string }>(
+    `select id, created_at, design->'fields' as fields from cards where listed and not sample
+     order by created_at desc, id desc limit $1`, [PAGE_SIZE],
+  );
+}
+
+export async function publicCount() {
+  const [row] = await (await db()).query<{ n: string }>("select count(*) as n from cards where listed and not sample");
+  return Number(row.n);
+}
+
+/** Oldest first so a new publish doesn't shift every sitemap boundary. */
+export async function listPublic(limit: number, offset: number) {
+  return (await db()).query<{ id: string; poster: string | null; updated_at: Date | string }>(
+    `select id, poster, updated_at from cards where listed and not sample
+     order by created_at, id limit $1 offset $2`, [limit, offset],
+  );
 }
 
 const MAGIC: Record<string, (b: Buffer) => boolean> = {
@@ -141,18 +170,20 @@ export async function createCard(input: SaveInput): Promise<SaveResult> {
      values ($1, $2, $3, $4::jsonb, $5, $6::text[], $7)`,
     [id, owner, ipHash, json, poster, [...hashes], input.listed],
   );
+  if (input.listed) notifyPublicCard(id);
   return { ok: true, id };
 }
 
 export async function updateCard(id: string, input: SaveInput): Promise<SaveResult> {
   const sql = await db();
   const owner = await ownerHash();
-  const [row] = await sql.query<{ assets: string[]; poster: string | null }>(
-    "select assets, poster from cards where id = $1 and owner_hash = $2", [id, owner ?? ""],
+  const [row] = await sql.query<{ assets: string[]; sample: boolean }>(
+    "select assets, sample from cards where id = $1 and owner_hash = $2", [id, owner ?? ""],
   );
   if (!row) return { ok: false, status: 404, error: "This card isn't yours to change, or it was deleted." };
   const { json, hashes } = await detachImages(input.design);
-  const poster = input.poster ? await storeImage(input.poster) : row.poster;
+  // Without a new picture there is none: the old one could still show details that were just taken off.
+  const poster = input.poster ? await storeImage(input.poster) : null;
   if (poster) hashes.add(poster);
   await sql.query(
     `update cards set design = $3::jsonb, poster = $4, assets = $5::text[], listed = $6, updated_at = now()
@@ -160,24 +191,27 @@ export async function updateCard(id: string, input: SaveInput): Promise<SaveResu
     [id, owner, json, poster, [...hashes], input.listed],
   );
   await dropOrphans(row.assets.filter((h) => !hashes.has(h)));
+  if (input.listed && !row.sample) notifyPublicCard(id);
   return { ok: true, id };
 }
 
 export async function deleteCard(id: string): Promise<boolean> {
   const owner = await ownerHash();
   if (!owner) return false;
-  const [row] = await (await db()).query<{ assets: string[] }>(
-    "delete from cards where id = $1 and owner_hash = $2 returning assets", [id, owner],
+  const [row] = await (await db()).query<{ assets: string[]; listed: boolean; sample: boolean }>(
+    "delete from cards where id = $1 and owner_hash = $2 returning assets, listed, sample", [id, owner],
   );
   if (!row) return false;
   await dropOrphans(row.assets);
+  if (row.listed && !row.sample) notifyPublicCard(id);
   return true;
 }
 
 export async function getAsset(hash: string) {
   if (!/^[0-9a-f]{64}$/.test(hash)) return null;
-  const [row] = await (await db()).query<{ mime: string; bytes: Uint8Array }>(
-    "select mime, bytes from assets where hash = $1", [hash],
+  const [row] = await (await db()).query<{ mime: string; bytes: Uint8Array; searchable: boolean }>(
+    `select mime, bytes, exists(select 1 from cards where listed and not sample and poster = $1) as searchable
+     from assets where hash = $1`, [hash],
   );
   return row ?? null;
 }

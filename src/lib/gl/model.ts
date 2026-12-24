@@ -63,7 +63,7 @@ export class CardModel {
       tintGlass(this.front!.mat, d.stock);
       tintGlass(this.back!.mat, d.stock);
     }
-    for (const side of [this.front!, this.back!]) side.mat.uniformsRef.uHook.value = d.lanyard.on ? 1 : 0;
+    this.hooked(d.lanyard.on);
     if (refinish || o!.corner !== d.corner || o!.shape !== d.shape || o!.lanyard.on !== d.lanyard.on) {
       const g = cardGeometry(d.landscape, d.shape, d.corner, d.lanyard.on, THICKNESS[d.finish]);
       this.front!.mesh.geometry = g.front;
@@ -76,6 +76,9 @@ export class CardModel {
     }
     this.d = d;
   }
+
+  /** Whether a hook sits in the slot, casting its shadow. */
+  hooked(on: boolean) { for (const side of [this.front!, this.back!]) side.mat.uniformsRef.uHook.value = on ? 1 : 0; }
 
   private rebuild(d: CardDesign) {
     const cm = cardCm(d.landscape);

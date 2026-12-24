@@ -15,9 +15,12 @@ Nothing else to set up. The first run creates a local database in `.data/` with 
 | --- | --- |
 | `/` | The wall. Fronts/Backs turns every card over. |
 | `/make` | The studio: details, card, back, lanyard, backdrop. Export in 3D. |
-| `/c/[id]` | One card. Drag it, turn it over, save the contact, copy the link. Its owner can also edit, export and delete it. |
+| `/c/[id]` | One card. Drag it, turn it over, save the contact, copy the link, or make your own. Its owner can also edit, export and delete it. |
 | `/mine` | Cards published from this browser. |
 | `/make/[id]` | Edit a card you own. |
+| `/guides` | Eight guides, such as `/id-card-dimensions` and `/3d-print-name-badge`. Listed in `src/lib/landings.ts`. |
+
+`/make?start=event-pass` opens the studio with a look already on. The others are `business-card`, `print-badge`, `character` and `carbon`, all in `src/lib/card/presets.ts`.
 
 ## Exporting in 3D
 
@@ -35,15 +38,24 @@ Models are true to size and can include the lanyard. Print files are the card al
 
 ## Going live
 
-Set two variables on the host:
+Set two variables on the host, and a third if you like:
 
 - `DATABASE_URL`: any Postgres connection string. Tables are created on first use, and no sample cards are added. Required on serverless hosts.
-- `NEXT_PUBLIC_SITE_URL`: the public address, used in link previews.
+- `NEXT_PUBLIC_SITE_URL`: the public address, such as `https://cards.example`. Link previews, the sitemap and canonical links are built from it, so set it **before** building. On Vercel it can be left out.
+- `INDEXNOW_KEY` (optional): 8 to 128 letters, digits or hyphens that you make up. With it, Bing and other IndexNow search engines are told whenever a card on the wall is published, changed or deleted.
+
+Then submit `/sitemap.xml` in Google Search Console and Bing Webmaster Tools. Cards on the wall are listed there; link-only cards, samples and private pages ask not to be indexed.
 
 Before opening it to strangers, know that:
 
 - **There are no accounts.** A card belongs to the browser that made it, through an http-only cookie. Clear the cookie and the card can't be edited any more.
 - **There is no moderation.** Names, drawings and pictures go straight to the wall. The only limit is 30 new cards an hour per IP address, read from `x-forwarded-for`, so run it behind a proxy that sets that header.
+
+## Link pictures
+
+Every card gets its own picture for when its link is shared, taken in the browser as it is published or saved. There are twelve ways to take it. What someone put on the card usually decides: a photo becomes a billboard, stickers fly off the back, a drawing becomes a mural. The rest are shared out among cards, and the same card always gets the same one. **Try another** in the publish dialog goes through all that suit it, and the choice is remembered.
+
+The pictures of the sample cards and guides in `public/og/` were taken the same way.
 
 ## How it works
 
@@ -52,6 +64,7 @@ Before opening it to strangers, know that:
 - `src/lib/gl/`: three.js without a wrapper. `material.ts` turns the plates into paper, leather, foil, steel or hologram; `lanyard-geometry.ts` models the strap, join, ring and clip; `shadow.ts` works out soft shadows without a shadow map.
 - `src/lib/gl/sim.ts` and `physics.ts`: the lanyard and card as real masses in centimetres and grams, solved 960 times a second whatever the screen's refresh rate, and asleep when still.
 - `src/lib/export/`: bakes the plates into ordinary PBR textures and writes GLB, glTF, OBJ, STL and 3MF in the browser. Loaded only when you export.
+- `src/lib/gl/shots.ts` and `darkroom.ts`: the link pictures. Each is the average of 40 to 72 exposures with the camera, light and card moved slightly between them, which gives real soft shadows, depth of field and motion blur. Drawn off screen, a few milliseconds at a time.
 - `src/lib/gl/wall-stage.ts`: one canvas draws every card in the gallery, only while something is moving.
 - `src/lib/server/`: validation, storage, ownership.
 

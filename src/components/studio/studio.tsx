@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_DESIGN, randomSeed, readableOnScene, type CardRecord } from "@/lib/card/design";
+import { dress, PRESETS } from "@/lib/card/presets";
 import { surprise } from "@/lib/card/surprise";
 import type { Rect, StudioStage, View } from "@/lib/gl/studio-stage";
 import { ExportDialog } from "../export-dialog";
@@ -39,7 +40,13 @@ export function Studio({ card }: { card?: CardRecord }) {
   useEffect(() => {
     load(card ? card.design : (readDraft() ?? { ...DEFAULT_DESIGN, seed: randomSeed() }));
     loaded.current = true;
-  }, [card, load]);
+    const look = card ? undefined : PRESETS[new URLSearchParams(location.search).get("start") ?? ""];
+    if (!look) return;
+    // One undo away from the draft that was here, and only once: a reload mustn't redo it over later edits.
+    edit((d) => dress(d, look));
+    writeDraft(useStudio.getState().design);
+    history.replaceState(null, "", "/make");
+  }, [card, load, edit]);
 
   useEffect(() => {
     if (card || !loaded.current || design === DEFAULT_DESIGN) return;

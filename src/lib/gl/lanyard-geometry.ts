@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Sphere, SphereGeometry, TorusGeometry, TubeGeometry,
+  BufferGeometry, CatmullRomCurve3, CylinderGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Quaternion, Sphere, SphereGeometry, TorusGeometry, TubeGeometry,
   Vector2, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -273,6 +273,40 @@ function sectionIndex(idx: number[], base: number, rows: number) {
     if (f) idx.push(a, c, b, b, c, d);
     else idx.push(a, b, c, b, d, c);
   }
+}
+
+/**
+ * A loose length of webbing through `points`, turned about its own length by `twist(t)`. UVs run in
+ * centimetres of strap at its real width, so printed words read along the points, or against them if `reads` is -1.
+ */
+export function ribbonGeometry(points: Vector3[], width: number, real: number, twist: (t: number) => number, reads: 1 | -1 = 1, rows = 420): BufferGeometry {
+  const curve = new CatmullRomCurve3(points, false, "centripetal"), verts = rows * COLS * 2, k = width / real;
+  const loft: Loft = { pos: new Float32Array(verts * 3), nor: new Float32Array(verts * 3) }, uv = new Float32Array(verts * 2), idx: number[] = [];
+  const long = curve.getLength(), at = new Vector3(), t = new Vector3(), across = new Vector3(), face = new Vector3(), roll = new Quaternion();
+  // Carry the crosswise direction along the curve instead of working it out afresh, so the ribbon never flips over at a bend.
+  across.set(0, 1, 0);
+  for (let r = 0; r < rows; r++) {
+    const u = r / (rows - 1);
+    curve.getPointAt(u, at);
+    curve.getTangentAt(u, t);
+    across.addScaledVector(t, -across.dot(t)).normalize();
+    side.copy(across).applyQuaternion(roll.setFromAxisAngle(t, twist(u)));
+    face.crossVectors(side, t).normalize();
+    section(loft, r, at, side, face, width, 0.05 * k, k);
+    for (let i = 0; i < COLS * 2; i++) {
+      const x = (SECTION[i % COLS].x + 1) / 2, n = (r * COLS * 2 + i) * 2;
+      uv[n] = (reads * u * long) / k;
+      uv[n + 1] = i >= COLS === reads > 0 ? x : 1 - x;
+    }
+  }
+  sectionIndex(idx, 0, rows);
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(loft.pos, 3));
+  g.setAttribute("normal", new Float32BufferAttribute(loft.nor, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setAttribute("aShade", new Float32BufferAttribute(new Float32Array(verts).fill(1), 1));
+  g.setIndex(idx);
+  return g;
 }
 
 /** Where the lanyard's parts meet, and which way the join faces. */

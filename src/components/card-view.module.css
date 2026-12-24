@@ -5,6 +5,8 @@
 .top > * { pointer-events: auto; }
 .mark { font-weight: 800; font-stretch: 125%; font-size: 19px; letter-spacing: -0.03em; padding: 8px 0; }
 .owner { display: flex; gap: 8px; }
+.top > .onDark { background: #fff; color: var(--ink); }
+.top > .onDark:hover { background: #e6e9ec; }
 .bottom { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; padding: 0 20px max(20px, env(safe-area-inset-bottom)); pointer-events: none; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
 .name { font-weight: 750; font-size: 18px; line-height: 1.25; }
@@ -18,3 +20,14 @@
   .actions { flex-wrap: nowrap; }
   .actions > :global(.btn) { flex: 1 1 auto; padding: 0 6px; font-size: 14px; gap: 5px; }
 }
+.trail { margin-right: auto; }
+.older { margin-right: 16px; padding-block: 10px; font-weight: 600; }
+.older:hover { text-decoration: underline; text-underline-offset: 3px; }
+.who { min-width: 0; overflow-wrap: anywhere; }
+.poster { position: absolute; inset: 64px 0 150px; margin: auto; width: 100%; height: calc(100% - 214px); object-fit: contain; }
+@media (max-width: 380px) {
+  .top { padding-inline: 10px; }
+  .older { margin-right: 8px; font-size: 14px; }
+  .top > :global(.btn) { padding-inline: 10px; }
+}
+@media (scripting: none) { .actions, .owner { display: none; } }

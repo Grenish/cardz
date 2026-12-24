@@ -1,14 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { readableOnScene, type CardRecord, type Fields } from "@/lib/card/design";
 import type { StudioStage } from "@/lib/gl/studio-stage";
-import { ExportDialog } from "./export-dialog";
 import { FlatCard } from "./flat-card";
 import { Icon } from "./icons";
+import { SoonLink } from "./soon-link";
+import { forget } from "./wall-memory";
 import s from "./card-view.module.css";
+
+const ExportDialog = dynamic(() => import("./export-dialog").then((mod) => mod.ExportDialog));
 
 function vcard(f: Fields): string {
   const esc = (v: string) => v.replace(/([\\,;])/g, "\\$1");
@@ -24,7 +28,9 @@ function vcard(f: Fields): string {
   ].filter(Boolean).join("\r\n");
 }
 
-export function CardView({ card, mine }: { card: CardRecord; mine: boolean }) {
+export function CardView({ card, mine, image, detail, older }: {
+  card: CardRecord; mine: boolean; detail: string; image?: { url: string; alt: string }; older?: string;
+}) {
   const d = card.design;
   const name = d.fields.name || d.fields.company || d.fields.initials;
   const router = useRouter();
@@ -64,7 +70,7 @@ export function CardView({ card, mine }: { card: CardRecord; mine: boolean }) {
   };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(location.href);
+      await navigator.clipboard.writeText(location.origin + location.pathname);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch { setError("Couldn't copy. Use the address bar instead."); }
@@ -73,16 +79,26 @@ export function CardView({ card, mine }: { card: CardRecord; mine: boolean }) {
     const r = await fetch(`/api/cards/${card.id}`, { method: "DELETE" });
     // Closed first: a modal left open on a hidden page blocks clicks on the next one.
     confirm.current?.close();
-    if (r.ok) { router.push("/mine"); router.refresh(); } else { setError((await r.json().catch(() => null))?.error ?? "Couldn't delete the card. Try again."); }
+    if (r.ok) { forget(); router.push("/mine"); router.refresh(); } else { setError((await r.json().catch(() => null))?.error ?? "Couldn't delete the card. Try again."); }
   };
   const contactable = d.fields.email || d.fields.phone || d.fields.website;
 
   return (
     <main className={s.page} style={{ backgroundColor: d.backdrop, color: readableOnScene(d, "bottom") }}>
-      <div ref={root} className={s.stage} role="img" aria-label={`${name}'s card, ${back ? "back" : "front"}`} />
+      {image && (
+        <noscript>
+          <picture><img src={image.url} width={1200} height={630} alt={image.alt} className={s.poster} /></picture>
+        </noscript>
+      )}
+      <div ref={root} className={s.stage} role="img" aria-label={`${back ? "Back" : "Front"} of the card. ${detail}.`} />
       {flat && <FlatCard design={d} back={back} px={720} className={s.flat} />}
       <header className={s.top} style={{ color: readableOnScene(d, "top") }}>
-        <Link href="/" className={s.mark}>Cardz</Link>
+        <nav aria-label="Breadcrumb" className={s.trail}>
+          <Link href="/" className={s.mark}>Cardz</Link>
+          <span aria-current="page" className="sr">{name}</span>
+        </nav>
+        {older && <Link className={s.older} href={`/c/${older}`} prefetch={false}>Next card</Link>}
+        {!mine && <SoonLink href="/make" className={`btn ${readableOnScene(d, "top") === "#ffffff" ? s.onDark : ""}`}>Make your own</SoonLink>}
         {mine && (
           <div className={s.owner}>
             <Link href={`/make/${card.id}`} className="btn quiet">Edit</Link>
@@ -94,6 +110,7 @@ export function CardView({ card, mine }: { card: CardRecord; mine: boolean }) {
       <section className={s.bottom}>
         <div className={s.who}>
           <h1 className={s.name}>{name}</h1>
+          <noscript><p>{detail}</p></noscript>
           <p>{[d.fields.role, d.fields.company !== name && d.fields.company].filter(Boolean).join(", ")}{card.sample && " (sample card)"}</p>
         </div>
         <div className={s.actions}>

@@ -55,6 +55,10 @@ export const STICKERS = [
   "hello", "fragile", "caution", "rosette", "speech", "stamp", "washi", "arrow",
 ] as const;
 
+/** How the picture that goes with a card's link is taken. */
+export const SHOTS = ["headline", "chorus", "ribbon", "flash", "fan", "swarm", "macro", "tower", "burst", "mural", "billboard", "neon"] as const;
+
+export type Shot = (typeof SHOTS)[number];
 export type Layout = (typeof LAYOUTS)[number];
 export type Finish = (typeof FINISHES)[number];
 export type Print = (typeof PRINTS)[number];
@@ -182,6 +186,8 @@ export type CardDesign = {
   };
   backdrop: string;
   scene: Scene;
+  /** Set once someone has chosen their link's picture themselves. */
+  shot?: Shot;
 };
 
 export const EMPTY_FIELDS: Fields = {

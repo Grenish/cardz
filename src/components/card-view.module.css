@@ -1,0 +1,20 @@
+.page { position: fixed; inset: 0; overflow: hidden; }
+.stage { position: absolute; inset: 0; }
+.flat { position: absolute; left: 50%; top: 48%; translate: -50% -50%; max-width: 78vw; max-height: 64vh; width: auto; height: auto; border-radius: 16px; box-shadow: 14px 26px 50px rgb(0 0 0 / 0.3); }
+.top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; height: 64px; padding: 0 16px 0 20px; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.mark { font-weight: 800; font-stretch: 125%; font-size: 19px; letter-spacing: -0.03em; padding: 8px 0; }
+.owner { display: flex; gap: 8px; }
+.bottom { position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; padding: 0 20px max(20px, env(safe-area-inset-bottom)); pointer-events: none; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
+.name { font-weight: 750; font-size: 18px; line-height: 1.25; }
+.error { position: absolute; left: 50%; bottom: 104px; translate: -50% 0; background: var(--panel); color: var(--alert); padding: 10px 16px; border-radius: 10px; }
+.dialog { margin: auto; border: 0; border-radius: 16px; padding: 24px; max-width: 400px; background: var(--panel); color: var(--ink); }
+.dialog::backdrop { background: rgb(21 24 28 / 0.4); }
+.dialogTitle { font-size: 20px; font-weight: 750; margin-bottom: 6px; }
+.dialogRow { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+@media (max-width: 640px) {
+  .bottom { flex-direction: column; align-items: stretch; padding-inline: 14px; }
+  .actions { flex-wrap: nowrap; }
+  .actions > :global(.btn) { flex: 1 1 auto; padding: 0 6px; font-size: 14px; gap: 5px; }
+}

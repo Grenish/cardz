@@ -1,0 +1,47 @@
+.page { --side: 400px; position: fixed; inset: 0; overflow: hidden; }
+.stage { position: absolute; inset: 0; }
+.flat { position: absolute; left: calc((100% - var(--side)) / 2); top: 50%; translate: -50% -50%; max-width: calc(100% - var(--side) - 48px); max-height: 74vh; width: auto; height: auto; border-radius: 16px; box-shadow: 14px 26px 50px rgb(0 0 0 / 0.3); }
+.top { position: absolute; inset: 0 var(--side) auto 0; height: 64px; padding: 0 16px 0 20px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.mark { font-weight: 800; font-stretch: 125%; font-size: 19px; letter-spacing: -0.03em; padding: 8px 0; }
+.history { display: flex; gap: 6px; }
+.round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / 0.72); color: var(--ink); }
+.pill { height: 40px; padding: 0 16px 0 12px; border-radius: 40px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; white-space: nowrap; background: rgb(255 255 255 / 0.72); color: var(--ink); }
+.pill:active :is(svg) { rotate: 90deg; }
+.pill svg { transition: rotate 0.25s var(--ease); }
+.pill:hover, .round:hover:not(:disabled) { background: #fff; }
+.round:disabled { opacity: 0.45; }
+.panel { position: absolute; inset: 0 0 0 auto; width: var(--side); display: flex; flex-direction: column; background: var(--panel); }
+.tabs { display: flex; flex: none; height: 56px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.tab { flex: 1 1 auto; padding: 0 8px; font-weight: 600; font-size: 15px; color: var(--ink-2); position: relative; white-space: nowrap; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 6px -1px; height: 3px; background: var(--ink); border-radius: 3px 3px 0 0; }
+.tab:focus-visible { outline-offset: -4px; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px 28px; scrollbar-width: thin; }
+.foot { flex: none; display: flex; gap: 8px; padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.foot > * { flex: 1 1 auto; min-height: 46px; }
+
+/* A phone on its side, or a small window: keep the panel beside the card. */
+@media (max-width: 860px) and (orientation: landscape) {
+  .page { --side: max(320px, 44vw); }
+  .tabs { height: 46px; padding: 0 6px; }
+  .tab { font-size: 14px; padding: 0 5px; }
+  .scroll { padding: 8px 16px 18px; }
+  .foot { padding: 8px 16px max(8px, env(safe-area-inset-bottom)); }
+  .foot > * { min-height: 42px; }
+}
+@media (max-width: 420px) {
+  .pill { width: 40px; padding: 0; justify-content: center; }
+  .pill span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .top { right: 0; }
+  .panel { inset: auto 0 0; width: auto; height: 46svh; border-radius: 18px 18px 0 0; }
+  .tabs { height: 50px; padding: 0 6px; }
+  .tab { font-size: 14px; padding: 0 5px; }
+  .scroll { padding: 10px 16px 20px; }
+  .foot { padding: 8px 16px max(8px, env(safe-area-inset-bottom)); }
+  .foot > * { min-height: 42px; }
+  .flat { left: 50%; top: 28%; max-width: 88%; max-height: 40svh; }
+}

@@ -1,0 +1,11 @@
+.overlay { position: absolute; z-index: 3; touch-action: none; user-select: none; -webkit-user-select: none; }
+.overlay[data-tool="draw"] { cursor: crosshair; }
+.overlay[data-tool="erase"] { cursor: cell; }
+.live { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.frame { position: absolute; left: 0; top: 0; border: 1.5px solid #fff; outline: 1.5px solid var(--ink); border-radius: 4px; cursor: move; }
+.frame:focus-visible { outline: 3px solid var(--focus); }
+.kill, .twist { position: absolute; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: #fff; box-shadow: 0 0 0 1.5px #fff; }
+/* Larger touch target than the dot you see. */
+.kill::after, .twist::after { content: ""; position: absolute; inset: -8px; }
+.kill { left: -15px; top: -15px; }
+.twist { right: -15px; bottom: -15px; cursor: nwse-resize; touch-action: none; }

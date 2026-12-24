@@ -1,0 +1,16 @@
+.bar {
+  position: sticky; top: 0; z-index: 10;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  height: var(--bar); padding: 0 16px 0 20px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.mark { font-weight: 800; font-stretch: 125%; font-size: 19px; letter-spacing: -0.03em; justify-self: start; }
+.nav { justify-self: end; display: flex; align-items: center; gap: 18px; }
+.link { font-weight: 550; padding: 8px 0; }
+.link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.make { min-height: 36px; }
+@media (max-width: 640px) {
+  .bar { padding: 0 12px 0 14px; gap: 10px; }
+  .link { display: none; }
+  .make { padding: 0 13px; }
+}

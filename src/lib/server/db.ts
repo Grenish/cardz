@@ -1,7 +1,9 @@
 import "server-only";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { attachDatabasePool } from "@vercel/functions";
 import { connection } from "next/server";
+import type { Pool } from "pg";
 
 /**
  * One small query interface over two Postgres drivers.
@@ -40,25 +42,23 @@ const SCHEMA = [
   )`,
 ];
 
+/** What SCHEMA makes, so a start can tell in one query that there is nothing to do. */
+const MADE = SCHEMA.map((s) => /if not exists (\w+)/.exec(s)![1]);
+
 async function connect(): Promise<Sql> {
   const url = process.env.DATABASE_URL;
   if (url) {
     const { Pool } = await import("pg");
-    const pool = new Pool({ connectionString: url, max: 5 });
+    const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 5_000 });
+    // A database that goes to sleep drops its idle connections. Unheard, that error ends the process.
+    pool.on("error", (e) => console.warn("Idle database connection lost:", e.message));
+    // On Vercel, lets idle connections close before the instance is suspended. Elsewhere it does nothing.
+    attachDatabasePool(pool);
     const sql: Sql = { query: async (text, params) => (await pool.query(text, params)).rows as never };
-    // Serialise concurrent cold starts that would otherwise race on DDL.
-    const client = await pool.connect();
-    try {
-      await client.query("begin");
-      await client.query("select pg_advisory_xact_lock(727401)");
-      for (const s of SCHEMA) await client.query(s);
-      await client.query("commit");
-    } catch (e) {
-      await client.query("rollback");
-      throw e;
-    } finally {
-      client.release();
-    }
+    const [{ missing }] = await sql.query<{ missing: boolean }>(
+      "select bool_or(to_regclass(n) is null) as missing from unnest($1::text[]) n", [MADE],
+    );
+    if (missing) await create(pool);
     return sql;
   }
 
@@ -69,12 +69,33 @@ async function connect(): Promise<Sql> {
   const lite = await PGlite.create(dir);
   for (const s of SCHEMA) await lite.exec(s);
   const sql: Sql = { query: async (text, params) => (await lite.query(text, params)).rows as never };
-  const [{ n }] = await sql.query<{ n: number }>("select count(*)::int as n from cards");
-  if (n === 0) {
-    const { seed } = await import("./seed");
-    await seed(sql);
-  }
+  await fill(sql);
   return sql;
+}
+
+/** Make the tables. Several instances can start at once, so they take turns. */
+async function create(pool: Pool) {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(727401)");
+    for (const s of SCHEMA) await client.query(s);
+    await fill({ query: async (text, params) => (await client.query(text, params)).rows as never });
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/** Sample cards for a new database: the guides link to them, and the wall isn't bare. */
+async function fill(sql: Sql) {
+  const [{ n }] = await sql.query<{ n: number }>("select count(*)::int as n from cards");
+  if (n > 0) return;
+  const { seed } = await import("./seed");
+  await seed(sql);
 }
 
 // Pages and route handlers are bundled separately; share one connection.

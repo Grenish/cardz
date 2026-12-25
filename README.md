@@ -40,9 +40,11 @@ Models are true to size and can include the lanyard. Print files are the card al
 
 Set two variables on the host, and a third if you like:
 
-- `DATABASE_URL`: any Postgres connection string. Tables are created on first use, and no sample cards are added. Required on serverless hosts.
+- `DATABASE_URL`: any Postgres connection string. Required on serverless hosts; there, use the pooled one (on Neon, the host with `-pooler` in it). The first request creates the tables and the 20 sample cards. The guides link to some of the samples, so to clear them off the wall, hide them instead of deleting them: `update cards set listed = false where sample`.
 - `NEXT_PUBLIC_SITE_URL`: the public address, such as `https://cards.example`. Link previews, the sitemap and canonical links are built from it, so set it **before** building. On Vercel it can be left out.
 - `INDEXNOW_KEY` (optional): 8 to 128 letters, digits or hyphens that you make up. With it, Bing and other IndexNow search engines are told whenever a card on the wall is published, changed or deleted.
+
+`vercel.json` runs the server code in Singapore, next to the database. If your database is elsewhere, change `sin1` to [the region nearest to it](https://vercel.com/docs/regions#region-list).
 
 Then submit `/sitemap.xml` in Google Search Console and Bing Webmaster Tools. Cards on the wall are listed there; link-only cards, samples and private pages ask not to be indexed.
 

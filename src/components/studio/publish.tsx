@@ -72,7 +72,8 @@ export function Publish({ card, capture, onClose }: { card?: CardRecord; capture
         body: JSON.stringify({ design, listed, poster }),
       });
       const body = await r.json().catch(() => null);
-      if (!r.ok) throw new Error(body?.error ?? "The card didn't go through. Try again.");
+      // Past its own size limit the host answers before we can, and without a message.
+      if (!r.ok) throw new Error(body?.error ?? (r.status === 413 ? "This card is too heavy. Remove a picture and try again." : "The card didn't go through. Try again."));
       setId(body.id);
       if (!card) writeDraft(null);
       forget();

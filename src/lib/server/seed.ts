@@ -2,7 +2,8 @@ import { DEFAULT_DESIGN, rng, seedOf, type BackItem, type CardDesign, type Field
 import type { Sql } from "./db";
 
 /**
- * Sample cards for the local database, so the wall isn't bare on first run.
+ * Sample cards for a new database, so the wall isn't bare on first run.
+ * The guides link to them by id.
  * The people are invented, use example.com addresses, and are labelled
  * "Sample" wherever they appear.
  */
